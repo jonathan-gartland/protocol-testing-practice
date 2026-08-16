@@ -1,0 +1,45 @@
+{
+  "info": {
+    "name": "ws-practice-server health check",
+    "description": "HTTP-level liveness check only. Newman can't drive real WebSocket connections (Postman's WS request type is GUI-only, not runnable via Collection Runner/Newman) — this just confirms DNS/TLS/Caddy/the app process are up. For actual WebSocket protocol checks, use scripts/smoke-test.js instead.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Root responds",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": ["{{baseUrl}}"],
+          "path": [""]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "",
+              "pm.test('responds within 3s', () => {",
+              "  pm.expect(pm.response.responseTime).to.be.below(3000);",
+              "});",
+              "",
+              "pm.test('body mentions the ws endpoints', () => {",
+              "  pm.expect(pm.response.text()).to.include('ws-practice-server');",
+              "});",
+              "",
+              "pm.test('content-type is text/plain', () => {",
+              "  pm.response.to.have.header('Content-Type');",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.include('text/plain');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

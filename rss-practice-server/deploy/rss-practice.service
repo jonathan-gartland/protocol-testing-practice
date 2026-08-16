@@ -1,0 +1,16 @@
+[Unit]
+Description=rss-practice-server
+After=network.target
+
+[Service]
+Type=simple
+User=rss-practice
+WorkingDirectory=/opt/rss-practice-server
+Environment=HOST=127.0.0.1
+Environment=PORT=8081
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

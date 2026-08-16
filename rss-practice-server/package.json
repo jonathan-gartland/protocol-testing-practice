@@ -1,0 +1,24 @@
+{
+  "name": "rss-practice-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local RSS/Atom feed server with realistic scenarios for SDET test practice",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "jest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.2.0",
+    "fast-xml-parser": "^4.5.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.12",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  },
+  "jest": {
+    "preset": "ts-jest",
+    "testEnvironment": "node"
+  }
+}
