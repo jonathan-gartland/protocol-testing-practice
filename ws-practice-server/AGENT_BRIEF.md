@@ -28,11 +28,11 @@ than raw count of tests.
 - Run the server locally: `npm start` → `ws://localhost:8080`.
 - **Tests run against the local server, not the deployed one.** There's
   also a production deployment at `wss://ws-practice.gartland.me` (on a
-  Linode, reachable via `ssh linode` if you need to check logs/restart it
-  — `systemctl status ws-practice`, `journalctl -u ws-practice -f`), but
-  that's for manual practice and a smoke-test/canary script, not the
-  automated suite. Don't modify anything on the Linode as part of test
-  work.
+  Linode, running via Docker Compose — reachable via `ssh linode` if you
+  need to check logs — `cd /root/protocol-testing-practice && docker
+  compose logs -f ws-practice`), but that's for manual practice and a
+  smoke-test/canary script, not the automated suite. Don't modify
+  anything on the Linode as part of test work.
 - **Test runner: Jest + ts-jest, TypeScript throughout `tests/`.** The
   `server.js` app itself stays plain JS by design — only the tests are
   typed. `npx tsc --noEmit` (`npm run typecheck`) type-checks without

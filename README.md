@@ -21,3 +21,90 @@ also has an `AGENT_BRIEF.md` describing the test suite's conventions for
 anyone (human or agent) extending it.
 
 More protocols may get added here over time as practice targets.
+
+## Observability
+
+Both apps are instrumented with OpenTelemetry (auto HTTP instrumentation
+plus manual spans for interesting behavior — auth outcomes, broadcast
+join/leave, which `/flaky` variant fired, conditional-GET cache hits) and
+structured (pino) logging that mixes in the active span's `trace_id`.
+
+Locally or on the server, `docker-compose.yml` at this root brings up
+both apps plus a small self-hosted observability stack:
+
+- **Tempo** — receives traces via OTLP directly (no separate collector;
+  Tempo accepts OTLP natively, which keeps the stack smaller while still
+  being a legitimate architecture, not a hack).
+- **Loki** — receives logs via **Promtail**, which reads the apps'
+  structured JSON stdout straight from the Docker container logs.
+- **Grafana** — provisioned with both datasources and trace↔log
+  correlation via `trace_id` already wired up (jump from a trace in
+  Tempo straight to its logs in Loki, or vice versa).
+
+```bash
+cp .env.example .env   # then set a real GRAFANA_ADMIN_PASSWORD
+docker compose up -d --build
+```
+
+Grafana: http://localhost:3000 locally, or `https://grafana.gartland.me`
+(behind Caddy basic auth) on the deployed instance.
+
+**Note for snap-installed Docker** (e.g. Ubuntu's default `docker.io` via
+snap): its data root isn't the standard `/var/lib/docker`, which breaks
+Promtail's log-file mount. Check with
+`docker info --format '{{.DockerRootDir}}'` and set `DOCKER_DATA_ROOT` in
+`.env` if it differs — see the comment in `.env.example`.
+
+## Deploying to a Linode (Ubuntu/Debian) with Docker + Caddy
+
+**1. DNS** — A records for each subdomain you want
+(`ws-practice`, `rss-practice`, `grafana`, or whatever you name them)
+pointing at the server's public IP.
+
+**2. Clone the repo:**
+```bash
+sudo git clone https://github.com/jonathan-gartland/protocol-testing-practice.git /root/protocol-testing-practice
+```
+This needs to live somewhere Docker can actually bind-mount from. If
+Docker is snap-installed, that's restricted to paths under `$HOME` (i.e.
+`/root` when working as root over SSH) — `/opt` and similar will fail
+with a "read-only file system" error on bind mounts.
+
+**3. Install Docker + Compose** (if not already present):
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo apt-get install -y docker-compose-v2   # if `docker compose version` doesn't already work
+```
+
+**4. Install Caddy** (auto-provisions Let's Encrypt certs):
+```bash
+sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | \
+  sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | \
+  sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo apt update && sudo apt install -y caddy
+```
+Copy `deploy/Caddyfile` to `/etc/caddy/Caddyfile`, replacing the
+placeholder domains/hash with real ones — generate the Grafana basic-auth
+hash with `caddy hash-password --plaintext '<password>'` **on the
+server**, never commit a real hash to this public repo. Then
+`sudo systemctl reload caddy`.
+
+**5. Set up `.env` and bring up the stack:**
+```bash
+cd /root/protocol-testing-practice
+cp .env.example .env
+# edit .env: set a real GRAFANA_ADMIN_PASSWORD, and DOCKER_DATA_ROOT if needed
+docker compose up -d --build
+```
+
+**6. Firewall** — only 22, 80, 443 need to be open externally. Every app
+port (8080, 8081, 3000, and Tempo/Loki's query ports) is published to
+`127.0.0.1` only in `docker-compose.yml` — Caddy is the sole public
+ingress.
+
+**Redeploying after pushing changes to GitHub:**
+```bash
+ssh linode "cd /root/protocol-testing-practice && git pull && docker compose up -d --build"
+```

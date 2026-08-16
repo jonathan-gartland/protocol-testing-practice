@@ -19,20 +19,13 @@ fast-xml-parser quirks worth knowing about.
 
 ## Deployment
 
-Deployed the same way as
-[ws-practice-server](../ws-practice-server/README.md#deploying-to-a-linode-ubuntudebian-with-wss-via-caddy)
-— same Linode, same Caddy instance, same git-clone-based setup, just on
-port 8081 with its own `rss-practice` service user and
-`rss-practice.gartland.me` Caddy site block. See that README for the
-initial-setup steps.
+This app is containerized (see `Dockerfile`) and deployed as part of the
+monorepo's `docker-compose.yml` at the repo root, alongside
+ws-practice-server and a self-hosted observability stack (Tempo/Loki/
+Grafana). See the [root README](../README.md#deploying-to-a-linode-ubuntudebian-with-docker--caddy)
+for the full deployment and redeploy instructions.
 
-**Redeploying after pushing changes to GitHub:**
-```bash
-ssh linode "cd /opt/protocol-testing-practice && git pull && \
-  cd rss-practice-server && npm install --omit=dev && \
-  chown -R rss-practice:rss-practice . && \
-  systemctl restart rss-practice"
-```
+Live at `https://rss-practice.gartland.me`.
 
 ## Endpoints
 

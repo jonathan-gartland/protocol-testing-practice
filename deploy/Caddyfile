@@ -1,0 +1,19 @@
+# Template for /etc/caddy/Caddyfile on the server. Copy this as a
+# starting point, but the grafana block needs a real bcrypt hash filled
+# in server-side — generate one with `caddy hash-password --plaintext
+# '<password>'` and never commit the real hash to this public repo.
+
+ws-practice.gartland.me {
+	reverse_proxy localhost:8080
+}
+
+rss-practice.gartland.me {
+	reverse_proxy localhost:8081
+}
+
+grafana.gartland.me {
+	basic_auth /* {
+		admin <bcrypt-hash-goes-here>
+	}
+	reverse_proxy localhost:3000
+}

@@ -16,85 +16,17 @@ and `types/messages.ts` for the message-contract types, or
 `AGENT_BRIEF.md` for the conventions behind the suite). Type-check without
 running tests via `npm run typecheck`.
 
-## Deploying to a Linode (Ubuntu/Debian) with wss:// via Caddy
+## Deployment
 
-This gets you a real `wss://ws-practice.gartland.me/...` endpoint —
-useful for practicing TLS handshake / cert edge cases too, not just app
-logic.
+This app is containerized (see `Dockerfile`) and deployed as part of the
+monorepo's `docker-compose.yml` at the repo root, alongside
+rss-practice-server and a self-hosted observability stack (Tempo/Loki/
+Grafana). See the [root README](../README.md#deploying-to-a-linode-ubuntudebian-with-docker--caddy)
+for the full deployment and redeploy instructions — there's nothing
+`ws-practice-server`-specific beyond its own `Dockerfile` and the
+`ws-practice.gartland.me` Caddy site block.
 
-**1. DNS** — create an A record for your subdomain (e.g.
-`ws-practice.gartland.me`) pointing at the Linode's public IP. Wait for
-it to propagate (`dig ws-practice.gartland.me` should return the IP).
-
-**2. Clone the repo onto the server** (this project lives in the
-[protocol-testing-practice](https://github.com/jonathan-gartland/protocol-testing-practice)
-monorepo alongside rss-practice-server):
-```bash
-sudo git clone https://github.com/jonathan-gartland/protocol-testing-practice.git /opt/protocol-testing-practice
-```
-
-**3. On the Linode** — install Node.js and a dedicated user:
-```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
-sudo useradd --system --no-create-home ws-practice
-cd /opt/protocol-testing-practice/ws-practice-server && sudo npm install --omit=dev
-sudo chown -R ws-practice:ws-practice /opt/protocol-testing-practice/ws-practice-server
-```
-
-**4. Install Caddy** (auto-provisions Let's Encrypt certs):
-```bash
-sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | \
-  sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | \
-  sudo tee /etc/apt/sources.list.d/caddy-stable.list
-sudo apt update && sudo apt install -y caddy
-```
-
-Edit `deploy/Caddyfile` (replace `ws-practice.gartland.me` with your
-real subdomain), then:
-```bash
-sudo cp /opt/protocol-testing-practice/ws-practice-server/deploy/Caddyfile /etc/caddy/Caddyfile
-sudo systemctl reload caddy
-```
-Caddy proxies WebSocket upgrade requests transparently — no extra config
-needed beyond `reverse_proxy`.
-
-**5. Run the app as a service** so it survives logout/reboot. The unit in
-`deploy/ws-practice.service` binds the app to `127.0.0.1:8080` (only
-reachable via Caddy, not directly from the internet):
-```bash
-sudo cp /opt/protocol-testing-practice/ws-practice-server/deploy/ws-practice.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now ws-practice
-sudo systemctl status ws-practice   # should be active (running)
-```
-
-**6. Firewall** — only 22 (ssh), 80, and 443 need to be open (Caddy needs
-80 for the ACME HTTP challenge, then serves 443). If you're using Linode's
-Cloud Firewall, open those there; if using `ufw` on the box:
-```bash
-sudo ufw allow 22,80,443/tcp
-sudo ufw enable
-```
-Do **not** expose 8080 externally — the app should only be reachable
-through Caddy.
-
-**7. Verify:**
-```bash
-npx wscat -c wss://ws-practice.gartland.me/echo
-```
-Then point your test suite's base URL at `wss://ws-practice.gartland.me`
-instead of `ws://localhost:8080`.
-
-**Redeploying after pushing changes to GitHub:**
-```bash
-ssh linode "cd /opt/protocol-testing-practice && git pull && \
-  cd ws-practice-server && npm install --omit=dev && \
-  chown -R ws-practice:ws-practice . && \
-  systemctl restart ws-practice"
-```
+Live at `wss://ws-practice.gartland.me`.
 
 ## Endpoints
 
