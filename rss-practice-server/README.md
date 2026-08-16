@@ -17,6 +17,23 @@ type-check without running). One example test is in
 coverage. See `types/feed.ts` for the parsed-feed shape and two
 fast-xml-parser quirks worth knowing about.
 
+## Deployment
+
+Deployed the same way as
+[ws-practice-server](../ws-practice-server/README.md#deploying-to-a-linode-ubuntudebian-with-wss-via-caddy)
+— same Linode, same Caddy instance, same git-clone-based setup, just on
+port 8081 with its own `rss-practice` service user and
+`rss-practice.gartland.me` Caddy site block. See that README for the
+initial-setup steps.
+
+**Redeploying after pushing changes to GitHub:**
+```bash
+ssh linode "cd /opt/protocol-testing-practice && git pull && \
+  cd rss-practice-server && npm install --omit=dev && \
+  chown -R rss-practice:rss-practice . && \
+  systemctl restart rss-practice"
+```
+
 ## Endpoints
 
 ### `GET /feed.xml`

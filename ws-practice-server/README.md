@@ -26,11 +26,11 @@ logic.
 `ws-practice.gartland.me`) pointing at the Linode's public IP. Wait for
 it to propagate (`dig ws-practice.gartland.me` should return the IP).
 
-**2. Copy the project to the server** (from your machine):
+**2. Clone the repo onto the server** (this project lives in the
+[protocol-testing-practice](https://github.com/jonathan-gartland/protocol-testing-practice)
+monorepo alongside rss-practice-server):
 ```bash
-rsync -av --exclude node_modules --exclude .git \
-  ./ \
-  root@<linode-ip>:/opt/ws-practice-server/
+sudo git clone https://github.com/jonathan-gartland/protocol-testing-practice.git /opt/protocol-testing-practice
 ```
 
 **3. On the Linode** — install Node.js and a dedicated user:
@@ -38,8 +38,8 @@ rsync -av --exclude node_modules --exclude .git \
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt-get install -y nodejs
 sudo useradd --system --no-create-home ws-practice
-sudo chown -R ws-practice:ws-practice /opt/ws-practice-server
-cd /opt/ws-practice-server && sudo -u ws-practice npm install --omit=dev
+cd /opt/protocol-testing-practice/ws-practice-server && sudo npm install --omit=dev
+sudo chown -R ws-practice:ws-practice /opt/protocol-testing-practice/ws-practice-server
 ```
 
 **4. Install Caddy** (auto-provisions Let's Encrypt certs):
@@ -55,7 +55,7 @@ sudo apt update && sudo apt install -y caddy
 Edit `deploy/Caddyfile` (replace `ws-practice.gartland.me` with your
 real subdomain), then:
 ```bash
-sudo cp /opt/ws-practice-server/deploy/Caddyfile /etc/caddy/Caddyfile
+sudo cp /opt/protocol-testing-practice/ws-practice-server/deploy/Caddyfile /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 Caddy proxies WebSocket upgrade requests transparently — no extra config
@@ -65,7 +65,7 @@ needed beyond `reverse_proxy`.
 `deploy/ws-practice.service` binds the app to `127.0.0.1:8080` (only
 reachable via Caddy, not directly from the internet):
 ```bash
-sudo cp /opt/ws-practice-server/deploy/ws-practice.service /etc/systemd/system/
+sudo cp /opt/protocol-testing-practice/ws-practice-server/deploy/ws-practice.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now ws-practice
 sudo systemctl status ws-practice   # should be active (running)
@@ -87,6 +87,14 @@ npx wscat -c wss://ws-practice.gartland.me/echo
 ```
 Then point your test suite's base URL at `wss://ws-practice.gartland.me`
 instead of `ws://localhost:8080`.
+
+**Redeploying after pushing changes to GitHub:**
+```bash
+ssh linode "cd /opt/protocol-testing-practice && git pull && \
+  cd ws-practice-server && npm install --omit=dev && \
+  chown -R ws-practice:ws-practice . && \
+  systemctl restart ws-practice"
+```
 
 ## Endpoints
 

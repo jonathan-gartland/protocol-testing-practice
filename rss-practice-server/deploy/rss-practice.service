@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=simple
 User=rss-practice
-WorkingDirectory=/opt/rss-practice-server
+WorkingDirectory=/opt/protocol-testing-practice/rss-practice-server
 Environment=HOST=127.0.0.1
 Environment=PORT=8081
 ExecStart=/usr/bin/node server.js

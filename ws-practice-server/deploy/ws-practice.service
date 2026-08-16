@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=simple
 User=ws-practice
-WorkingDirectory=/opt/ws-practice-server
+WorkingDirectory=/opt/protocol-testing-practice/ws-practice-server
 Environment=HOST=127.0.0.1
 Environment=PORT=8080
 ExecStart=/usr/bin/node server.js
