@@ -55,7 +55,13 @@ services:
     volumes:
       - ./observability/promtail-config.yaml:/etc/promtail/config.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      # Promtail reads log file paths straight from the Docker API's
+      # response, so the mount's source AND target both have to match
+      # the real Docker data root exactly — Promtail doesn't remap
+      # paths. Default is standard Docker; override DOCKER_DATA_ROOT in
+      # .env for non-standard installs (e.g. snap-installed Docker uses
+      # /var/snap/docker/common/var-lib-docker).
+      - ${DOCKER_DATA_ROOT:-/var/lib/docker}/containers:${DOCKER_DATA_ROOT:-/var/lib/docker}/containers:ro
     restart: unless-stopped
     depends_on:
       - loki
