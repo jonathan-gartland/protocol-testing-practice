@@ -1,6 +1,10 @@
 const http = require('http');
 const { URL } = require('url');
 const { WebSocketServer, WebSocket } = require('ws');
+const { trace } = require('@opentelemetry/api');
+const logger = require('./logger');
+
+const tracer = trace.getTracer('ws-practice-server');
 
 const PORT = process.env.PORT || 8080;
 // Bind to localhost only when running behind a reverse proxy (Caddy/nginx).
@@ -28,6 +32,25 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 wss.on('connection', (ws) => {
+  // One span per connection, spanning its whole lifetime — not the usual
+  // request-scoped span, but the natural unit of work for a persistent
+  // WS connection. Handlers below add events/attributes to it as things
+  // happen during the connection.
+  const span = tracer.startSpan(`ws ${ws.pathname}`, {
+    attributes: {
+      'ws.path': ws.pathname,
+      'ws.room': ws.searchParams.get('room') || undefined,
+    },
+  });
+  ws.span = span;
+  logger.info({ path: ws.pathname }, 'ws connection opened');
+
+  ws.on('close', (code) => {
+    span.setAttribute('ws.close_code', code);
+    logger.info({ path: ws.pathname, code }, 'ws connection closed');
+    span.end();
+  });
+
   switch (ws.pathname) {
     case '/echo':
       return handleEcho(ws);
@@ -50,6 +73,7 @@ wss.on('connection', (ws) => {
 function handleEcho(ws) {
   const delay = Number(ws.searchParams.get('delay')) || 0;
   ws.on('message', (data, isBinary) => {
+    ws.span.addEvent('echo.message', { bytes: data.length, binary: isBinary, delay_ms: delay });
     setTimeout(() => {
       if (ws.readyState === WebSocket.OPEN) ws.send(data, { binary: isBinary });
     }, delay);
@@ -66,15 +90,18 @@ function handleBroadcast(ws) {
   const members = rooms.get(room);
   members.add(ws);
 
+  ws.span.addEvent('broadcast.joined', { room, count: members.size });
   broadcastTo(room, { type: 'system', event: 'user_joined', count: members.size }, ws, true);
   ws.send(JSON.stringify({ type: 'system', event: 'joined', count: members.size }));
 
   ws.on('message', (data) => {
+    ws.span.addEvent('broadcast.message_relayed', { bytes: data.length });
     broadcastTo(room, { type: 'message', payload: data.toString() }, ws, true);
   });
 
   ws.on('close', () => {
     members.delete(ws);
+    ws.span.addEvent('broadcast.left', { room, count: members.size });
     if (members.size === 0) rooms.delete(room);
     else broadcastTo(room, { type: 'system', event: 'user_left', count: members.size }, ws, false);
   });
@@ -126,8 +153,12 @@ function handleAuth(ws) {
     if (token === AUTH_TOKEN) {
       authed = true;
       clearTimeout(timer);
+      ws.span.addEvent('auth.ok');
+      logger.info({ path: '/auth' }, 'auth succeeded');
       ws.send(JSON.stringify({ type: 'auth_ok' }));
     } else {
+      ws.span.addEvent('auth.failed');
+      logger.warn({ path: '/auth' }, 'auth failed: invalid token');
       ws.send(JSON.stringify({ type: 'auth_failed' }));
       ws.close(4003, 'invalid token');
     }
@@ -146,18 +177,24 @@ function handleFlaky(ws) {
     count += 1;
     const roll = Math.random();
     if (roll < 0.15) {
+      ws.span.addEvent('flaky.malformed_frame');
       ws.send('{not valid json');
     } else if (roll < 0.3) {
+      ws.span.addEvent('flaky.abrupt_terminate');
+      logger.warn({ path: '/flaky' }, 'terminating connection abruptly');
       clearInterval(interval);
       ws.terminate();
     } else if (roll < 0.45) {
+      ws.span.addEvent('flaky.oversized_blob');
       ws.send(JSON.stringify({ type: 'blob', payload: 'x'.repeat(200000) }));
     } else {
+      ws.span.addEvent('flaky.tick', { count });
       ws.send(JSON.stringify({ type: 'tick', count }));
     }
   }, 500);
 
   ws.on('message', (data) => {
+    ws.span.addEvent('flaky.ack');
     ws.send(JSON.stringify({ type: 'ack', payload: data.toString() }));
   });
 
@@ -170,13 +207,15 @@ function handleFlaky(ws) {
 function handleBinary(ws) {
   ws.on('message', (data, isBinary) => {
     if (!isBinary) {
+      ws.span.addEvent('binary.rejected_text_frame');
       ws.send(JSON.stringify({ type: 'error', message: 'expected binary frame' }));
       return;
     }
+    ws.span.addEvent('binary.echoed', { bytes: data.length });
     ws.send(data, { binary: true });
   });
 }
 
 server.listen(PORT, HOST, () => {
-  console.log(`ws-practice-server listening on ws://${HOST}:${PORT}`);
+  logger.info({ host: HOST, port: PORT }, 'ws-practice-server listening');
 });

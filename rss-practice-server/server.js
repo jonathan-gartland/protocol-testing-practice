@@ -1,6 +1,8 @@
 const http = require('http');
 const crypto = require('crypto');
 const { URL } = require('url');
+const { trace } = require('@opentelemetry/api');
+const logger = require('./logger');
 
 const PORT = process.env.PORT || 8081;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -159,7 +161,10 @@ function handleFeed(req, res) {
     ifModifiedSince && !Number.isNaN(Date.parse(ifModifiedSince)) &&
     new Date(ifModifiedSince) >= FEED_LAST_MODIFIED;
 
+  trace.getActiveSpan()?.setAttribute('feed.cache_hit', etagMatches || notModifiedSince);
+
   if (etagMatches || notModifiedSince) {
+    logger.info({ path: '/feed.xml', reason: etagMatches ? 'etag' : 'if-modified-since' }, '304 not modified');
     res.writeHead(304, { ETag: etag, 'Last-Modified': lastModified });
     res.end();
     return;
@@ -229,7 +234,10 @@ function handlePaginated(req, res, searchParams) {
   const pageParam = searchParams.get('page') || '1';
   const page = Number(pageParam);
 
+  trace.getActiveSpan()?.setAttribute('feed.page', pageParam);
+
   if (!Number.isInteger(page) || page < 1 || page > TOTAL_PAGES) {
+    logger.warn({ path: '/feed/paginated', page: pageParam }, 'out-of-range page requested');
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end(`page must be an integer between 1 and ${TOTAL_PAGES}\n`);
     return;
@@ -252,21 +260,30 @@ function handlePaginated(req, res, searchParams) {
 function handleFlaky(req, res) {
   const roll = Math.random();
   const body = buildRssFeed(ITEMS);
+  const span = trace.getActiveSpan();
 
   if (roll < 0.2) {
+    span?.addEvent('flaky.500');
+    logger.error({ path: '/feed/flaky.xml' }, 'simulated 500');
     res.writeHead(500, { 'Content-Type': 'text/plain' });
     res.end('internal server error\n');
   } else if (roll < 0.35) {
+    span?.addEvent('flaky.503');
+    logger.warn({ path: '/feed/flaky.xml' }, 'simulated 503 with Retry-After');
     res.writeHead(503, { 'Content-Type': 'text/plain', 'Retry-After': '2' });
     res.end('service unavailable, retry later\n');
   } else if (roll < 0.5) {
+    span?.addEvent('flaky.slow');
     res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8' });
     setTimeout(() => res.end(body), 3000);
   } else if (roll < 0.65) {
+    span?.addEvent('flaky.truncated_connection_dropped');
+    logger.warn({ path: '/feed/flaky.xml' }, 'dropping connection mid-body');
     res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8' });
     res.write(body.slice(0, Math.floor(body.length / 3)));
     res.socket.destroy();
   } else {
+    span?.addEvent('flaky.normal');
     res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8' });
     res.end(body);
   }
@@ -279,6 +296,7 @@ function handleFlaky(req, res) {
 // encoding bug for a naive parser to trip on.
 function handleEncoding(req, res, searchParams) {
   const mismatch = searchParams.get('mismatch') === 'true';
+  trace.getActiveSpan()?.setAttribute('feed.encoding_mismatch', mismatch);
   const body = buildEncodingFeed();
 
   if (mismatch) {
@@ -292,5 +310,5 @@ function handleEncoding(req, res, searchParams) {
 }
 
 server.listen(PORT, HOST, () => {
-  console.log(`rss-practice-server listening on http://${HOST}:${PORT}`);
+  logger.info({ host: HOST, port: PORT }, 'rss-practice-server listening');
 });
