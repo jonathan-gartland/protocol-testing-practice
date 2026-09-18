@@ -27,7 +27,7 @@ done
 cleanup() {
   if [ -n "$STARTED" ]; then
     echo "Stopping services this hook started:$STARTED"
-    docker compose stop $STARTED >/dev/null
+    docker compose stop $STARTED >/dev/null 2>&1 || true
   fi
 }
 trap cleanup EXIT
@@ -40,8 +40,8 @@ fi
 echo "Waiting for services to be ready..."
 i=0
 while [ "$i" -lt 30 ]; do
-  ws_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ 2>/dev/null)
-  rss_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/ 2>/dev/null)
+  ws_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ 2>/dev/null || echo 000)
+  rss_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/ 2>/dev/null || echo 000)
   if [ "$ws_code" = "200" ] && [ "$rss_code" = "200" ]; then
     break
   fi
