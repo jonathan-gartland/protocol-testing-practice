@@ -22,12 +22,12 @@ describe('/flaky', () => {
     while (Date.now() < deadline && totalMsgs < 3) {
       const socket = await connect('/flaky');
       const errors: Error[] = [];
-      socket.on('error', (e) => errors.push(e));
+      socket.on('error', e => errors.push(e));
 
       const msgs: string[] = [];
-      await new Promise<void>((resolve) => {
+      await new Promise<void>(resolve => {
         const timeout = setTimeout(resolve, 2000);
-        socket.on('message', (d) => msgs.push(d.toString()));
+        socket.on('message', d => msgs.push(d.toString()));
         socket.on('close', () => {
           clearTimeout(timeout);
           resolve();
@@ -43,41 +43,39 @@ describe('/flaky', () => {
     expect(totalMsgs).toBeGreaterThan(0); // confirms we actually received data
   });
 
-  test(
-    'server abrupt terminate() arrives as close event, not a hang',
-    async () => {
-      // ws.terminate() server-side drops the TCP socket; client receives close code 1006
-      const ATTEMPT_TIMEOUT_MS = 3000; // ~6 ticks, P(terminate) per attempt ≈ 0.62
-      const MAX_ATTEMPTS = 10;
+  test('server abrupt terminate() arrives as close event, not a hang', async () => {
+    // ws.terminate() server-side drops the TCP socket; client receives close code 1006
+    const ATTEMPT_TIMEOUT_MS = 3000; // ~6 ticks, P(terminate) per attempt ≈ 0.62
+    const MAX_ATTEMPTS = 10;
 
-      for (let i = 0; i < MAX_ATTEMPTS; i++) {
-        const socket = await connect('/flaky');
-        const result = await Promise.race([
-          nextClose(socket).then((info) => ({ ...info, timedOut: false })),
-          new Promise<{ timedOut: true }>((r) => setTimeout(() => r({ timedOut: true }), ATTEMPT_TIMEOUT_MS)),
-        ]);
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      const socket = await connect('/flaky');
+      const result = await Promise.race([
+        nextClose(socket).then(info => ({ ...info, timedOut: false })),
+        new Promise<{ timedOut: true }>(r =>
+          setTimeout(() => r({ timedOut: true }), ATTEMPT_TIMEOUT_MS)
+        ),
+      ]);
 
-        if (result.timedOut) {
-          socket.terminate();
-          continue;
-        }
-
-        if ('code' in result && result.code === 1006) {
-          // Confirmed: abrupt server-side drop surfaced as a close event, not a hang
-          return;
-        }
+      if (result.timedOut) {
+        socket.terminate();
+        continue;
       }
 
-      throw new Error('Server abrupt terminate not observed in max attempts');
-    },
-    35000
-  );
+      if ('code' in result && result.code === 1006) {
+        // Confirmed: abrupt server-side drop surfaced as a close event, not a hang
+        return;
+      }
+    }
+
+    throw new Error('Server abrupt terminate not observed in max attempts');
+  }, 35000);
 
   test('sent message is acknowledged with {type:ack, payload}', async () => {
     ws = await connect('/flaky');
 
     const ack = await new Promise<FlakyAckMessage>((resolve, reject) => {
-      ws!.on('message', (data) => {
+      ws!.on('message', data => {
         try {
           const msg = JSON.parse(data.toString()) as FlakyMessage;
           if (msg.type === 'ack') resolve(msg);
@@ -98,8 +96,8 @@ describe('/flaky', () => {
 
     while (observed.size < 3 && Date.now() < deadline) {
       const socket = await connect('/flaky');
-      await new Promise<void>((resolve) => {
-        socket.on('message', (data) => {
+      await new Promise<void>(resolve => {
+        socket.on('message', data => {
           const raw = data.toString();
           try {
             const msg = JSON.parse(raw) as FlakyMessage;

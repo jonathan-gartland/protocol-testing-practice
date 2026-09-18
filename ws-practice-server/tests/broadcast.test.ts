@@ -29,13 +29,20 @@ describe('/broadcast', () => {
 
   test('joiner receives {type:system, event:joined, count:1} on first connect', async () => {
     const ws = await join(uniqueRoom());
-    expect(await nextMessageJSON<BroadcastMessage>(ws)).toEqual({ type: 'system', event: 'joined', count: 1 });
+    expect(await nextMessageJSON<BroadcastMessage>(ws)).toEqual({
+      type: 'system',
+      event: 'joined',
+      count: 1,
+    });
   });
 
   test('existing member receives user_joined when second client connects', async () => {
     const room = uniqueRoom();
     const ws1 = await join(room);
-    expect(await nextMessageJSON<BroadcastMessage>(ws1)).toMatchObject({ event: 'joined', count: 1 });
+    expect(await nextMessageJSON<BroadcastMessage>(ws1)).toMatchObject({
+      event: 'joined',
+      count: 1,
+    });
 
     const ws2 = await join(room);
     expect(await nextMessageJSON<BroadcastMessage>(ws1)).toMatchObject({
@@ -43,7 +50,11 @@ describe('/broadcast', () => {
       event: 'user_joined',
       count: 2,
     });
-    expect(await nextMessageJSON<BroadcastMessage>(ws2)).toMatchObject({ type: 'system', event: 'joined', count: 2 });
+    expect(await nextMessageJSON<BroadcastMessage>(ws2)).toMatchObject({
+      type: 'system',
+      event: 'joined',
+      count: 2,
+    });
   });
 
   // --- message relay ---
@@ -59,12 +70,15 @@ describe('/broadcast', () => {
     await nextMessageJSON<BroadcastMessage>(ws2); // joined
 
     ws1.send('ping from ws1');
-    expect(await nextMessageJSON<BroadcastMessage>(ws2)).toEqual({ type: 'message', payload: 'ping from ws1' });
+    expect(await nextMessageJSON<BroadcastMessage>(ws2)).toEqual({
+      type: 'message',
+      payload: 'ping from ws1',
+    });
 
     // ws1 must NOT receive its own message
     const senderGotOwn = await Promise.race([
       nextMessageJSON<BroadcastMessage>(ws1).then(() => true),
-      new Promise((r) => setTimeout(() => r(false), 300)),
+      new Promise(r => setTimeout(() => r(false), 300)),
     ]);
     expect(senderGotOwn).toBe(false);
   });
@@ -79,7 +93,7 @@ describe('/broadcast', () => {
 
     const ws2got = await Promise.race([
       nextMessageJSON<BroadcastMessage>(ws2).then(() => true),
-      new Promise((r) => setTimeout(() => r(false), 300)),
+      new Promise(r => setTimeout(() => r(false), 300)),
     ]);
     expect(ws2got).toBe(false);
   });
@@ -123,6 +137,10 @@ describe('/broadcast', () => {
     ws3.close(1000);
     await closed3;
 
-    expect(await nextMessageJSON<BroadcastMessage>(ws1)).toMatchObject({ type: 'system', event: 'user_left', count: 2 });
+    expect(await nextMessageJSON<BroadcastMessage>(ws1)).toMatchObject({
+      type: 'system',
+      event: 'user_left',
+      count: 2,
+    });
   });
 });

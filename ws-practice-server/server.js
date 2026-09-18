@@ -14,9 +14,7 @@ const AUTH_TIMEOUT_MS = 2000;
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end(
-    'ws-practice-server: connect to /echo, /broadcast, /auth, /flaky, or /binary\n'
-  );
+  res.end('ws-practice-server: connect to /echo, /broadcast, /auth, /flaky, or /binary\n');
 });
 
 const wss = new WebSocketServer({ noServer: true });
@@ -24,14 +22,14 @@ const rooms = new Map(); // room name -> Set<WebSocket>
 
 server.on('upgrade', (req, socket, head) => {
   const { pathname, searchParams } = new URL(req.url, `http://${req.headers.host}`);
-  wss.handleUpgrade(req, socket, head, (ws) => {
+  wss.handleUpgrade(req, socket, head, ws => {
     ws.pathname = pathname;
     ws.searchParams = searchParams;
     wss.emit('connection', ws, req);
   });
 });
 
-wss.on('connection', (ws) => {
+wss.on('connection', ws => {
   // One span per connection, spanning its whole lifetime — not the usual
   // request-scoped span, but the natural unit of work for a persistent
   // WS connection. Handlers below add events/attributes to it as things
@@ -45,7 +43,7 @@ wss.on('connection', (ws) => {
   ws.span = span;
   logger.info({ path: ws.pathname }, 'ws connection opened');
 
-  ws.on('close', (code) => {
+  ws.on('close', code => {
     span.setAttribute('ws.close_code', code);
     logger.info({ path: ws.pathname, code }, 'ws connection closed');
     span.end();
@@ -94,7 +92,7 @@ function handleBroadcast(ws) {
   broadcastTo(room, { type: 'system', event: 'user_joined', count: members.size }, ws, true);
   ws.send(JSON.stringify({ type: 'system', event: 'joined', count: members.size }));
 
-  ws.on('message', (data) => {
+  ws.on('message', data => {
     ws.span.addEvent('broadcast.message_relayed', { bytes: data.length });
     broadcastTo(room, { type: 'message', payload: data.toString() }, ws, true);
   });
@@ -132,7 +130,7 @@ function handleAuth(ws) {
   const queryToken = ws.searchParams.get('token');
   if (queryToken) tryAuth(queryToken);
 
-  ws.on('message', (data) => {
+  ws.on('message', data => {
     if (authed) {
       ws.send(JSON.stringify({ type: 'echo', payload: data.toString() }));
       return;
@@ -193,7 +191,7 @@ function handleFlaky(ws) {
     }
   }, 500);
 
-  ws.on('message', (data) => {
+  ws.on('message', data => {
     ws.span.addEvent('flaky.ack');
     ws.send(JSON.stringify({ type: 'ack', payload: data.toString() }));
   });

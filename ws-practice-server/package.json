@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "healthcheck": "node scripts/smoke-test.js",
     "healthcheck:local": "BASE_WS_URL=ws://localhost:8080 node scripts/smoke-test.js",
-    "healthcheck:http": "newman run postman/health-check.postman_collection.json -e postman/production.postman_environment.json"
+    "healthcheck:http": "node scripts/http-healthcheck.js",
+    "healthcheck:http:local": "BASE_URL=http://localhost:8080 node scripts/http-healthcheck.js"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
@@ -27,7 +28,6 @@
     "@types/node": "^26.2.0",
     "@types/ws": "^8.18.1",
     "jest": "^29.7.0",
-    "newman": "^6.2.1",
     "ts-jest": "^29.4.12",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   }

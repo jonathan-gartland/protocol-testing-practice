@@ -23,7 +23,7 @@ function checkEcho() {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${BASE_WS_URL}/echo`);
     ws.on('open', () => ws.send('healthcheck'));
-    ws.on('message', (data) => {
+    ws.on('message', data => {
       ws.close();
       data.toString() === 'healthcheck'
         ? resolve('echoed message unchanged')
@@ -37,7 +37,7 @@ function checkBroadcastJoin() {
   return new Promise((resolve, reject) => {
     const room = `healthcheck-${Date.now()}`;
     const ws = new WebSocket(`${BASE_WS_URL}/broadcast?room=${room}`);
-    ws.on('message', (data) => {
+    ws.on('message', data => {
       ws.close();
       const msg = JSON.parse(data.toString());
       msg.type === 'system' && msg.event === 'joined'
@@ -51,7 +51,7 @@ function checkBroadcastJoin() {
 function checkAuth() {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`${BASE_WS_URL}/auth?token=letmein`);
-    ws.on('message', (data) => {
+    ws.on('message', data => {
       ws.close();
       const msg = JSON.parse(data.toString());
       msg.type === 'auth_ok'

@@ -1,0 +1,58 @@
+#!/bin/sh
+# Runs typecheck + tests against local Docker instances of both app
+# servers, so pushing never depends on remembering to restart the Linode
+# (or anything else) — this brings up exactly what's needed, locally.
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "ERROR: docker is required to run tests before push (see README#development-tooling)."
+  exit 1
+fi
+
+if [ ! -f .env ]; then
+  echo "ERROR: .env is missing. Run 'cp .env.example .env' and set GRAFANA_ADMIN_PASSWORD first."
+  exit 1
+fi
+
+is_running() {
+  docker compose ps --status running --services 2>/dev/null | grep -qx "$1"
+}
+
+STARTED=""
+for svc in ws-practice rss-practice tempo; do
+  if ! is_running "$svc"; then
+    STARTED="$STARTED $svc"
+  fi
+done
+
+cleanup() {
+  if [ -n "$STARTED" ]; then
+    echo "Stopping services this hook started:$STARTED"
+    docker compose stop $STARTED >/dev/null
+  fi
+}
+trap cleanup EXIT
+
+if [ -n "$STARTED" ]; then
+  echo "Starting local Docker services for pre-push tests:$STARTED"
+  docker compose up -d --build ws-practice rss-practice
+fi
+
+echo "Waiting for services to be ready..."
+i=0
+while [ "$i" -lt 30 ]; do
+  ws_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ 2>/dev/null)
+  rss_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/ 2>/dev/null)
+  if [ "$ws_code" = "200" ] && [ "$rss_code" = "200" ]; then
+    break
+  fi
+  i=$((i + 1))
+  sleep 1
+done
+
+if [ "$ws_code" != "200" ] || [ "$rss_code" != "200" ]; then
+  echo "ERROR: services didn't become ready in time. Check 'docker compose logs ws-practice rss-practice'."
+  exit 1
+fi
+
+npm run typecheck
+npm test

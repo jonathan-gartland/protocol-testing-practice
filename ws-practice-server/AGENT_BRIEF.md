@@ -30,7 +30,7 @@ than raw count of tests.
   also a production deployment at `wss://ws-practice.gartland.me` (on a
   Linode, running via Docker Compose — reachable via `ssh linode` if you
   need to check logs — `cd /root/protocol-testing-practice && docker
-  compose logs -f ws-practice`), but that's for manual practice and a
+compose logs -f ws-practice`), but that's for manual practice and a
   smoke-test/canary script, not the automated suite. Don't modify
   anything on the Linode as part of test work.
 - **Test runner: Jest + ts-jest, TypeScript throughout `tests/`.** The

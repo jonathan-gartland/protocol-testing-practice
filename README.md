@@ -22,6 +22,36 @@ anyone (human or agent) extending it.
 
 More protocols may get added here over time as practice targets.
 
+## Development tooling
+
+This is an npm workspaces monorepo — `npm install` at the root installs
+both projects. Root-level scripts run across every workspace:
+
+```bash
+npm run lint        # eslint
+npm run format       # prettier --write
+npm run typecheck    # tsc --noEmit in each workspace
+npm test             # jest in each workspace (needs the target server running)
+```
+
+Husky hooks enforce these on the way out: `pre-commit` runs `lint-staged`
+(prettier + eslint on staged files), `commit-msg` checks for a
+[conventional commit](https://www.conventionalcommits.org/) subject, and
+`pre-push` runs `typecheck` and `test` against local Docker instances of
+both app servers — it starts whichever of `ws-practice`/`rss-practice`/
+`tempo` aren't already running (via `docker compose up -d --build`),
+waits for them to answer on `localhost:8080`/`8081`, runs the suites,
+then stops only the services it started. This keeps tests independent of
+the deployed Linode instance and of remembering to start anything by
+hand; it does need `.env` set up (see below) since Compose validates the
+whole file.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the same lint/format/
+typecheck/test sequence on every push and PR to `main`, bringing up
+`ws-practice`/`rss-practice` via Compose the same way the `pre-push`
+hook does. Node version is pinned via `.nvmrc`/`engines` — both CI and
+local hooks read it, so they stay in sync with each other.
+
 ## Observability
 
 Both apps are instrumented with OpenTelemetry (auto HTTP instrumentation
@@ -62,21 +92,25 @@ Promtail's log-file mount. Check with
 pointing at the server's public IP.
 
 **2. Clone the repo:**
+
 ```bash
 sudo git clone https://github.com/jonathan-gartland/protocol-testing-practice.git /root/protocol-testing-practice
 ```
+
 This needs to live somewhere Docker can actually bind-mount from. If
 Docker is snap-installed, that's restricted to paths under `$HOME` (i.e.
 `/root` when working as root over SSH) — `/opt` and similar will fail
 with a "read-only file system" error on bind mounts.
 
 **3. Install Docker + Compose** (if not already present):
+
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
 sudo apt-get install -y docker-compose-v2   # if `docker compose version` doesn't already work
 ```
 
 **4. Install Caddy** (auto-provisions Let's Encrypt certs):
+
 ```bash
 sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
 curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | \
@@ -85,6 +119,7 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | \
   sudo tee /etc/apt/sources.list.d/caddy-stable.list
 sudo apt update && sudo apt install -y caddy
 ```
+
 Copy `deploy/Caddyfile` to `/etc/caddy/Caddyfile`, replacing the
 placeholder domains/hash with real ones — generate the Grafana basic-auth
 hash with `caddy hash-password --plaintext '<password>'` **on the
@@ -92,6 +127,7 @@ server**, never commit a real hash to this public repo. Then
 `sudo systemctl reload caddy`.
 
 **5. Set up `.env` and bring up the stack:**
+
 ```bash
 cd /root/protocol-testing-practice
 cp .env.example .env
@@ -105,6 +141,7 @@ port (8080, 8081, 3000, and Tempo/Loki's query ports) is published to
 ingress.
 
 **Redeploying after pushing changes to GitHub:**
+
 ```bash
 ssh linode "cd /root/protocol-testing-practice && git pull && docker compose up -d --build"
 ```

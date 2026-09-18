@@ -31,14 +31,17 @@ Live at `wss://ws-practice.gartland.me`.
 ## Endpoints
 
 ### `ws://localhost:8080/echo`
+
 Echoes back exactly what you send (text or binary framing preserved).
 Optional `?delay=<ms>` adds artificial latency before the echo.
 
 ### `ws://localhost:8080/broadcast?room=<name>`
+
 Pub/sub. Clients in the same `room` receive each other's messages.
+
 - On join: sender gets `{"type":"system","event":"joined","count":N}`;
   others in the room get `{"type":"system","event":"user_joined","count":N}`.
-- Any text message a client sends is relayed to the *other* members as
+- Any text message a client sends is relayed to the _other_ members as
   `{"type":"message","payload":"..."}` (sender does not get their own
   message echoed back).
 - On disconnect, remaining members get
@@ -46,7 +49,9 @@ Pub/sub. Clients in the same `room` receive each other's messages.
 - Default room is `"default"` if `room` is omitted.
 
 ### `ws://localhost:8080/auth`
+
 Requires authentication before anything else works.
+
 - Authenticate either via `?token=letmein` on connect, or by sending
   `{"type":"auth","token":"letmein"}` as the first message.
 - Success → `{"type":"auth_ok"}`.
@@ -58,7 +63,9 @@ Requires authentication before anything else works.
 - After auth, every message is echoed as `{"type":"echo","payload":"..."}`.
 
 ### `ws://localhost:8080/flaky`
+
 Simulates an unreliable server. Every ~500ms it randomly sends one of:
+
 - `{"type":"tick","count":N}` — a normal message
 - a malformed, non-JSON frame (`{not valid json`)
 - an oversized payload (~200KB `{"type":"blob",...}`)
@@ -69,12 +76,14 @@ before the next random event fires. Good for resilience/reconnect/error-
 handling tests.
 
 ### `ws://localhost:8080/binary`
+
 Echoes binary frames back as binary. Sending a text frame instead returns
 `{"type":"error","message":"expected binary frame"}`.
 
 ## Suggested exercises
 
 **Connection lifecycle**
+
 - Assert a normal open/close completes cleanly on `/echo`.
 - Assert `/auth` closes with code `4001` if you never authenticate.
 - Assert `/auth` closes with code `4003` on a bad token.
@@ -82,11 +91,13 @@ Echoes binary frames back as binary. Sending a text frame instead returns
   message.
 
 **Message contracts**
+
 - Assert `/echo` round-trips text and binary frames unchanged.
 - Assert `/echo?delay=500` actually takes ~500ms, not less.
 - Assert `/binary` rejects a text frame with the documented error shape.
 
 **Concurrency**
+
 - Open 3+ clients on the same `/broadcast?room=x` and assert everyone
   except the sender receives each message, and that a 4th client in a
   different room never sees it.
@@ -94,6 +105,7 @@ Echoes binary frames back as binary. Sending a text frame instead returns
   clients join/leave.
 
 **Failure & edge cases**
+
 - Against `/flaky`, assert your client survives a malformed frame without
   crashing (i.e., you handle a JSON.parse failure gracefully in your test
   client too).

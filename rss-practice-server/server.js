@@ -55,7 +55,7 @@ function xmlEscape(str) {
 function buildRssFeed(items) {
   const itemsXml = items
     .map(
-      (item) => `    <item>
+      item => `    <item>
       <title>${xmlEscape(item.title)}</title>
       <link>${xmlEscape(item.link)}</link>
       <guid isPermaLink="false">${xmlEscape(item.guid)}</guid>
@@ -81,7 +81,7 @@ ${itemsXml}
 function buildAtomPage(items, page, totalPages, baseUrl) {
   const entriesXml = items
     .map(
-      (item) => `  <entry>
+      item => `  <entry>
     <title>${xmlEscape(item.title)}</title>
     <link href="${xmlEscape(item.link)}"/>
     <id>${xmlEscape(item.id)}</id>
@@ -158,13 +158,17 @@ function handleFeed(req, res) {
   const ifModifiedSince = req.headers['if-modified-since'];
   const etagMatches = ifNoneMatch === etag;
   const notModifiedSince =
-    ifModifiedSince && !Number.isNaN(Date.parse(ifModifiedSince)) &&
+    ifModifiedSince &&
+    !Number.isNaN(Date.parse(ifModifiedSince)) &&
     new Date(ifModifiedSince) >= FEED_LAST_MODIFIED;
 
   trace.getActiveSpan()?.setAttribute('feed.cache_hit', etagMatches || notModifiedSince);
 
   if (etagMatches || notModifiedSince) {
-    logger.info({ path: '/feed.xml', reason: etagMatches ? 'etag' : 'if-modified-since' }, '304 not modified');
+    logger.info(
+      { path: '/feed.xml', reason: etagMatches ? 'etag' : 'if-modified-since' },
+      '304 not modified'
+    );
     res.writeHead(304, { ETag: etag, 'Last-Modified': lastModified });
     res.end();
     return;
@@ -184,7 +188,7 @@ function handleFeed(req, res) {
 // differences. No conditional-GET handling here; that's /feed.xml's job.
 function handleAtom(req, res) {
   const entriesXml = ITEMS.map(
-    (item) => `  <entry>
+    item => `  <entry>
     <title>${xmlEscape(item.title)}</title>
     <link href="${xmlEscape(item.link)}"/>
     <id>${xmlEscape(item.guid)}</id>

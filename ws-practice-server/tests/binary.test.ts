@@ -36,7 +36,11 @@ describe('/binary', () => {
 
   test('multiple binary frames echoed in send order', async () => {
     ws = await connect('/binary');
-    const frames = [Buffer.from([0x01]), Buffer.from([0x02, 0x03]), Buffer.from([0x04, 0x05, 0x06])];
+    const frames = [
+      Buffer.from([0x01]),
+      Buffer.from([0x02, 0x03]),
+      Buffer.from([0x04, 0x05, 0x06]),
+    ];
     const received = [];
     for (const frame of frames) {
       ws.send(frame);

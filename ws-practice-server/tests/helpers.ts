@@ -17,13 +17,13 @@ export function connect(path: string): Promise<TestSocket> {
     const buf: RawData[] = [];
     const waiters: Array<[(v: RawData) => void, (e: Error) => void]> = [];
 
-    ws.on('message', (data) => {
+    ws.on('message', data => {
       const waiter = waiters.shift();
       if (waiter) waiter[0](data);
       else buf.push(data);
     });
 
-    ws.on('close', (code) => {
+    ws.on('close', code => {
       const err = new Error(`socket closed (${code}) before message`);
       let waiter;
       while ((waiter = waiters.shift())) waiter[1](err);
@@ -45,14 +45,14 @@ export function nextMessage(ws: TestSocket): Promise<RawData> {
 }
 
 export function nextMessageStr(ws: TestSocket): Promise<string> {
-  return nextMessage(ws).then((d) => d.toString());
+  return nextMessage(ws).then(d => d.toString());
 }
 
 // Generic so callers can pull in a message-contract type from
 // types/messages.ts, e.g. nextMessageJSON<AuthMessage>(ws) — a message
 // asserted against a field the type doesn't declare fails to compile.
 export function nextMessageJSON<T>(ws: TestSocket): Promise<T> {
-  return nextMessageStr(ws).then((s) => JSON.parse(s) as T);
+  return nextMessageStr(ws).then(s => JSON.parse(s) as T);
 }
 
 export interface CloseInfo {
@@ -61,7 +61,7 @@ export interface CloseInfo {
 }
 
 export function nextClose(ws: WebSocket): Promise<CloseInfo> {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     if (ws.readyState === WebSocket.CLOSED) {
       resolve({ code: 1006, reason: '' });
       return;

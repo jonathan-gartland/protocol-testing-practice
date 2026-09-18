@@ -1,0 +1,16 @@
+#!/bin/sh
+# Check if commit message follows conventional commit format
+# Format: type(scope): description
+# Types: feat, fix, docs, style, refactor, test, chore, etc.
+commit_regex='^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\(.+\))?: .{1,80}'
+
+if ! grep -qE "$commit_regex" "$1"; then
+    echo "ERROR: Commit message does not follow conventional commit format."
+    echo "Expected format: type(scope): description"
+    echo "Examples:"
+    echo "  feat: add pagination edge cases to rss server"
+    echo "  fix(ws): resolve binary frame off-by-one"
+    echo "  test(rss): add malformed xml coverage"
+    echo "  chore: update dependencies"
+    exit 1
+fi

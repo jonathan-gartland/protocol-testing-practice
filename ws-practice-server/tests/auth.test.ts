@@ -14,15 +14,11 @@ describe('/auth', () => {
 
   // --- connection lifecycle / close codes ---
 
-  test(
-    'no auth within 2s → close code 4001',
-    async () => {
-      ws = await connect('/auth');
-      const { code } = await nextClose(ws);
-      expect(code).toBe(4001);
-    },
-    5000
-  );
+  test('no auth within 2s → close code 4001', async () => {
+    ws = await connect('/auth');
+    const { code } = await nextClose(ws);
+    expect(code).toBe(4001);
+  }, 5000);
 
   test('wrong token via message → auth_failed then close 4003', async () => {
     ws = await connect('/auth');
@@ -41,17 +37,13 @@ describe('/auth', () => {
 
   // --- successful auth ---
 
-  test(
-    'correct token via query param → auth_ok, no 4001 timer fires',
-    async () => {
-      ws = await connect('/auth?token=letmein');
-      expect(await nextMessageJSON<AuthMessage>(ws)).toEqual({ type: 'auth_ok' });
-      // Wait past the 2s timeout window — connection should remain open
-      await new Promise((r) => setTimeout(r, 2500));
-      expect(ws.readyState).toBe(WebSocket.OPEN);
-    },
-    7000
-  );
+  test('correct token via query param → auth_ok, no 4001 timer fires', async () => {
+    ws = await connect('/auth?token=letmein');
+    expect(await nextMessageJSON<AuthMessage>(ws)).toEqual({ type: 'auth_ok' });
+    // Wait past the 2s timeout window — connection should remain open
+    await new Promise(r => setTimeout(r, 2500));
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+  }, 7000);
 
   test('correct token via message → auth_ok', async () => {
     ws = await connect('/auth');
@@ -66,7 +58,10 @@ describe('/auth', () => {
     ws.send(JSON.stringify({ type: 'auth', token: 'letmein' }));
     await nextMessageJSON<AuthMessage>(ws); // auth_ok
     ws.send('hello after auth');
-    expect(await nextMessageJSON<AuthMessage>(ws)).toEqual({ type: 'echo', payload: 'hello after auth' });
+    expect(await nextMessageJSON<AuthMessage>(ws)).toEqual({
+      type: 'echo',
+      payload: 'hello after auth',
+    });
   });
 
   // --- pre-auth error handling ---
@@ -74,7 +69,10 @@ describe('/auth', () => {
   test('non-auth message before auth → not authenticated error', async () => {
     ws = await connect('/auth');
     ws.send(JSON.stringify({ type: 'echo', payload: 'sneaky' }));
-    expect(await nextMessageJSON<AuthMessage>(ws)).toEqual({ type: 'error', message: 'not authenticated' });
+    expect(await nextMessageJSON<AuthMessage>(ws)).toEqual({
+      type: 'error',
+      message: 'not authenticated',
+    });
   });
 
   test('invalid JSON before auth → invalid json error', async () => {
